@@ -30,9 +30,9 @@
 //   piece 0 keeps the value before it, a later piece takes the value's earlier pieces away (a value cut short is no use).
 //   Games before 3.2.1 read any answer but "ok" as not saved, as they read the err.
 // Answer: title "BRS <seq> <reply>"; dump replies "d <k>/<n> <text>", the dump being
-//   "R <name> <best or -> <route code>" and "P <key> <value>" entries joined by " ~~ ", in pieces of 3800 characters
-//   (titles reach the game cut at 4096). get and job answer in the same pieces. A read's pieces all come from the dump
-//   built at its dump:0 (3.2.1), whatever is written between them.
+//   "R <name> <best or -> <route code>" and "P <key> <value>" entries joined by " ~~ ", in pieces of up to 3800 characters
+//   (titles reach the game cut at 4096), each cut where no space is on either side (3.2.3, cuts()). get and job answer in
+//   the same pieces. A read's pieces all come from the dump built at its dump:0 (3.2.1), whatever is written between them.
 var KEY = /^[rbpgk]:[a-z0-9_]{1,40}$/, PIECE = 3800;
 var API = "https://api.boxrun.gg/v1";
 // The second save page (work/gg-fallback/REPORT.md, 11-26): the same page on a CloudFront address, for players whose
@@ -62,12 +62,31 @@ function dump() {
 var dumpText = null, dumpEnded = false;
 function dumpPiece(k) {
 	if (k === 0 || dumpText === null) dumpText = dump();
-	dumpEnded = k + 1 >= Math.max(1, Math.ceil(dumpText.length / PIECE));
+	dumpEnded = k + 1 >= cuts(dumpText).length;
 	return pieces(dumpText, k);
 }
+// Where the pieces start (3.2.3, w1013's in-game pass 12-01). Steam's browser hands the game the title with its whitespace
+// folded (Chromium's canonical title: a run of spaces or control characters is one space, none at either end), so a space
+// ending a piece was dropped and one starting a piece went into the "d k/n " before it. 12-01's featured answer had piece 1
+// start " ~~ SP": AM Blue IIIa's featured card read "...Mayor_Mamdani~~ SP" and was lost, and BR-61NHKS with it; a dump
+// lost a stored route the same way. Each cut goes back from PIECE to the nearest place with no such character on either
+// side, the same for the same text, so piece k is found again by its k, and games of every version, which join the
+// pieces as they come, read the text whole. Where a piece's length has no such place (all spaces, one letter between
+// spaces) the cut stays at PIECE, as before: a title can't carry those spaces anyway.
+var FOLDS = /[\x00-\x20\x7f]/;
+function cuts(text) {
+	var at = [0], i = 0;
+	while (text.length - i > PIECE) {
+		var c = i + PIECE;
+		while (c > i && (FOLDS.test(text.charAt(c - 1)) || FOLDS.test(text.charAt(c)))) c--;
+		i = c > i ? c : i + PIECE;
+		at.push(i);
+	}
+	return at;
+}
 function pieces(text, k) {
-	var n = Math.max(1, Math.ceil(text.length / PIECE));
-	return "d " + k + "/" + n + " " + text.substr(k * PIECE, PIECE);
+	var at = cuts(text), n = at.length;
+	return "d " + k + "/" + n + " " + (k < n ? text.slice(at[k], k + 1 < n ? at[k + 1] : text.length) : "");
 }
 function answer(op) {
 	var f = op.split(":"), what = f[0];
