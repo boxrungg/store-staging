@@ -7,6 +7,8 @@
 //   api=<url>   the page's API base instead of api.boxrun.gg (e.g. an address that never answers, or a name that doesn't resolve)
 //   stall=1     every API answer arrives (status, headers) but its body never finishes, as a connection that stalls partway
 //               (an abort of the request still ends it, as a real stalled body's read does)
+//   stallfirst=<n> only the first n /featured answers stall (w1013: a later ask answers)
+//   failfirst=<n>  the first n /featured requests fail at once (w1013: a failed ask, then one that answers)
 // page.html: 6c348942's api/client/store.html (w1003: the try's timer runs until the body is read)
 //   hold=1      answer nothing (as a page that hasn't loaded), read cfg.txt again every 3 s, run the page at hold=0
 //   ns=<name>   the page sees only keys under "<name>|" (a fresh store of its own); none: the staging store itself
@@ -52,7 +54,15 @@
 		}
 		document.title = "BRS ready";
 		var f = window.fetch.bind(window);
-		if (cfg.stall === "1") f = function (u, o) { return window.fetch(u, o).then(function (r) { return { ok: r.ok, status: r.status, headers: r.headers, text: function () { return new Promise(function (res, rej) { if (o && o.signal) o.signal.addEventListener("abort", function () { rej(new Error("aborted")); }); }); } }; }); };
+		var stalled = function (u, o) { return window.fetch(u, o).then(function (r) { return { ok: r.ok, status: r.status, headers: r.headers, text: function () { return new Promise(function (res, rej) { if (o && o.signal) o.signal.addEventListener("abort", function () { rej(new Error("aborted")); }); }); } }; }); };
+		var nF = 0, stallN = parseInt(cfg.stallfirst || "0", 10), failN = parseInt(cfg.failfirst || "0", 10);
+		if (cfg.stall === "1") f = stalled;
+		else if (stallN || failN) f = function (u, o) {
+			if (String(u).indexOf("/featured") < 0) return window.fetch(u, o);
+			nF++; window.BRFEAT = nF;
+			if (nF <= failN) return Promise.reject(new TypeError("failfirst " + nF));
+			return nF - failN <= stallN ? stalled(u, o) : window.fetch(u, o);
+		};
 		new Function("localStorage", "fetch", js)(store, f);
 	}
 	function wait() { var c = cfgRead(); if (c.hold === "1") setTimeout(wait, 3000); else run(c); }
