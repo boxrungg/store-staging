@@ -5,6 +5,7 @@
 // TEST ONLY (w1003, 11-30: the starter set stuck on "Loading", ipowerilya). Same loader as w1126, plus api=.
 // It runs page.html (the live save page of 11-26, unchanged but for its API line) on this origin's localStorage. cfg.txt words:
 //   api=<url>   the page's API base instead of api.boxrun.gg (e.g. an address that never answers, or a name that doesn't resolve)
+//   stall=1     every API answer arrives (status, headers) but its body never finishes, as a connection that stalls partway
 //   hold=1      answer nothing (as a page that hasn't loaded), read cfg.txt again every 3 s, run the page at hold=0
 //   ns=<name>   the page sees only keys under "<name>|" (a fresh store of its own); none: the staging store itself
 //   pad=<n>     fill the origin's storage with "zzpad|<i>" keys until full, then free about n characters, so the page's
@@ -48,7 +49,9 @@
 			Object.defineProperty(store, "length", { get: function () { return keys().length; } });
 		}
 		document.title = "BRS ready";
-		new Function("localStorage", js)(store);
+		var f = window.fetch.bind(window);
+		if (cfg.stall === "1") f = function (u, o) { return window.fetch(u, o).then(function (r) { return { ok: r.ok, status: r.status, headers: r.headers, text: function () { return new Promise(function () {}); } }; }); };
+		new Function("localStorage", "fetch", js)(store, f);
 	}
 	function wait() { var c = cfgRead(); if (c.hold === "1") setTimeout(wait, 3000); else run(c); }
 	// fix=1: put the staging store's rows back from fix.json ({"del": [keys], "put": {key: value}}) before anything else
