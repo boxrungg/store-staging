@@ -1,1 +1,1 @@
-{"del": [], "put": {"w1003a|p:counts": "0", "w1003a|p:hotkeys": "0", "w1003a|p:quickstart": "1"}}
+{"del": ["w1003a|p:altsave"], "put": {"w1003a|p:counts": "0", "w1003a|p:hotkeys": "0", "w1003a|p:quickstart": "1"}}
