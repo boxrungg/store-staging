@@ -620,23 +620,25 @@ function call(j, method, path, body, key, ok, tries) {
 		if (tries < TRIES) setTimeout(function () { call(j, method, path, body, key, ok, tries); }, 1000 * tries * tries);
 		else fail(j, error);
 	}
+	// the try's timer runs until the body is read, and a body that fails to arrive is a failed try (w1003, 11-30: a body
+	// that stopped partway held the job for good, and the starter set said "Loading" for good)
 	fetch(API + path, { method: method, headers: headers, body: body === null ? undefined : body,
 		signal: ctl ? ctl.signal : undefined, credentials: "omit" })
-		.then(function (r) {
+		.then(function (r) { return r.text().then(function (t) { return [r, t]; }); })
+		.then(function (rt) {
 			clearTimeout(timer);
-			return r.text().then(function (t) {
-				var b = null;
-				try { b = JSON.parse(t); } catch (e) { b = null; }
-				// a 429 without our error code is API Gateway's whole-API throttle (a launch-day rush): wait and retry
-				// (the weekly board's 409s are answers: no week on, or another route's week)
-				var busy = r.status === 409 && !(b && /^(no_week|not_this_week)$/.test(b.error));
-				if (r.status >= 500 || busy || (r.status === 429 && !(b && b.error))) return again((b && b.error || "server") + " " + (b && b.message || "the server had a problem"));
-				if (!r.ok || !b) return fail(j, (b && b.error || "server") + " " + (b && b.message || "odd answer from the server") +
-					(r.status === 429 ? " (" + (r.headers.get("retry-after") || "60") + " s)" : ""));
-				// a write the answer needs that doesn't fit (pub's edit key; 3.2.1 r1, review finding 16): "full", so the game makes
-				// room and asks the same publish again, which the API answers with the same code and key (its idempotency key)
-				try { done(j, ok(b)); } catch (e) { fail(j, isFull(e) ? "full The save space is full. Delete routes you don't play, then SHARE again." : "server odd answer from the server"); }
-			});
+			var r = rt[0], t = rt[1];
+			var b = null;
+			try { b = JSON.parse(t); } catch (e) { b = null; }
+			// a 429 without our error code is API Gateway's whole-API throttle (a launch-day rush): wait and retry
+			// (the weekly board's 409s are answers: no week on, or another route's week)
+			var busy = r.status === 409 && !(b && /^(no_week|not_this_week)$/.test(b.error));
+			if (r.status >= 500 || busy || (r.status === 429 && !(b && b.error))) return again((b && b.error || "server") + " " + (b && b.message || "the server had a problem"));
+			if (!r.ok || !b) return fail(j, (b && b.error || "server") + " " + (b && b.message || "odd answer from the server") +
+				(r.status === 429 ? " (" + (r.headers.get("retry-after") || "60") + " s)" : ""));
+			// a write the answer needs that doesn't fit (pub's edit key; 3.2.1 r1, review finding 16): "full", so the game makes
+			// room and asks the same publish again, which the API answers with the same code and key (its idempotency key)
+			try { done(j, ok(b)); } catch (e) { fail(j, isFull(e) ? "full The save space is full. Delete routes you don't play, then SHARE again." : "server odd answer from the server"); }
 		}, function () { clearTimeout(timer); again("offline the online library can't be reached"); });
 }
 
