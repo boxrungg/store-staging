@@ -17,7 +17,7 @@
 	get("cfg.txt").trim().split(/\s+/).forEach(function (w) { var i = w.indexOf("="); if (i > 0) cfg[w.slice(0, i)] = w.slice(i + 1); });
 	var L = window.localStorage;
 	if (cfg.wipe) {
-		var pre = cfg.wipe + "|", gone = [];
+		var pre = cfg.wipe, gone = [];   // w2104: a prefix (wipe=w2104 takes every w2104x store)
 		for (var i = 0; i < L.length; i++) { var k = L.key(i); if (k.indexOf(pre) === 0) gone.push(k); }
 		gone.forEach(function (k) { L.removeItem(k); });
 		document.title = "BRS wiped " + gone.length;
