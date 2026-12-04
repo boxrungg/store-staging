@@ -9,7 +9,7 @@
 //   ns=<name>     the page's store: only keys under "<name>|"
 //   api=<url>     the page's API base (https://blocked.invalid/v1: refused at once)
 //   copy=<url>    the page's library copy base (default the real https://boxrungg.github.io/library)
-//   wipe=<name>   remove every key under "<name>|" and run nothing (title "BRS wiped N")
+//   wipe=<a,b>    remove every key under "<a>|", "<b>|" and run nothing (title "BRS wiped N")
 // Never on save.boxrun.gg. Removed after the checks.
 (function () {
 	function get(u) { var x = new XMLHttpRequest(); x.open("GET", u + "?t=" + Date.now(), false); x.send(); if (x.status !== 200) throw new Error(u + " " + x.status); return x.responseText; }
@@ -17,8 +17,8 @@
 	get("cfg.txt").trim().split(/\s+/).forEach(function (w) { var i = w.indexOf("="); if (i > 0) cfg[w.slice(0, i)] = w.slice(i + 1); });
 	var L = window.localStorage;
 	if (cfg.wipe) {
-		var pre = cfg.wipe + "|", gone = [];
-		for (var i = 0; i < L.length; i++) { var k = L.key(i); if (k.indexOf(pre) === 0) gone.push(k); }
+		var pres = cfg.wipe.split(",").map(function (w) { return w + "|"; }), gone = [];
+		for (var i = 0; i < L.length; i++) { var k = L.key(i); if (pres.some(function (pre) { return k.indexOf(pre) === 0; })) gone.push(k); }
 		gone.forEach(function (k) { L.removeItem(k); });
 		document.title = "BRS wiped " + gone.length;
 		return;

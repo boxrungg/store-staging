@@ -1,1 +1,1 @@
-ns=w2047d api=https://api.boxrun.gg/v1
+wipe=w2047a,w2047b,w2047c,w2047d,w2047x
