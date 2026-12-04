@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>BRS ready</title>
+<script>
+// TEST ONLY (BoxRun 3.2.4 in-game checks 11, 19 recheck, w2104, 12-04): the hunt/ loader with one more word. It reads cfg.txt
+// and runs live.html (the live save.boxrun.gg page, 3.2.3's, unchanged but for its API and COPY lines) on this origin's
+// localStorage seen under "<ns>|" (a store of its own). Words:
+//   ns=<name>     the page's store: only keys under "<name>|"
+//   api=<url>     the page's API base (https://blocked.invalid/v1: refused at once)
+//   copy=<url>    the page's library copy base (default the real https://boxrungg.github.io/library)
+//   wipe=<name>   remove every key under "<name>|" and run nothing (title "BRS wiped N")
+// Never on save.boxrun.gg. Removed after the checks.
+(function () {
+	function get(u) { var x = new XMLHttpRequest(); x.open("GET", u + "?t=" + Date.now(), false); x.send(); if (x.status !== 200) throw new Error(u + " " + x.status); return x.responseText; }
+	var cfg = {};
+	get("cfg.txt").trim().split(/\s+/).forEach(function (w) { var i = w.indexOf("="); if (i > 0) cfg[w.slice(0, i)] = w.slice(i + 1); });
+	var L = window.localStorage;
+	if (cfg.wipe) {
+		var pre = cfg.wipe + "|", gone = [];
+		for (var i = 0; i < L.length; i++) { var k = L.key(i); if (k.indexOf(pre) === 0) gone.push(k); }
+		gone.forEach(function (k) { L.removeItem(k); });
+		document.title = "BRS wiped " + gone.length;
+		return;
+	}
+	var p = (cfg.ns || "w2104x") + "|";
+	function keys() { var o = []; for (var i = 0; i < L.length; i++) { var k = L.key(i); if (k.indexOf(p) === 0) o.push(k.slice(p.length)); } return o; }
+	var ns = {
+		key: function (i) { var k = keys()[i]; return k === undefined ? null : k; },
+		getItem: function (k) { return L.getItem(p + k); },
+		setItem: function (k, v) { L.setItem(p + k, String(v)); },
+		removeItem: function (k) { L.removeItem(p + k); },
+	};
+	Object.defineProperty(ns, "length", { get: function () { return keys().length; } });
+	var html = get("live.html");
+	var js = html.slice(html.indexOf("<script>") + 8, html.lastIndexOf("<\/script>"));
+	var A = 'var API = "https://api.boxrun.gg/v1";', C = 'var COPY = "https://boxrungg.github.io/library"';
+	if (js.indexOf(A) < 0 || js.indexOf(C) < 0) throw new Error("no API or COPY line");
+	js = js.replace(A, "var API = " + JSON.stringify(cfg.api || "https://api.boxrun.gg/v1") + ";");
+	if (cfg.copy) js = js.replace(C, "var COPY = " + JSON.stringify(cfg.copy));
+	window.BRHUNT = cfg;
+	new Function("localStorage", js)(ns);
+})();
+</script>
