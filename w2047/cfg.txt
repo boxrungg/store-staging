@@ -1,1 +1,1 @@
-ns=w2047c api=https://blocked.invalid/v1 copy=https://blocked.invalid/library
+ns=w2047d api=https://api.boxrun.gg/v1
